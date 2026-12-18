@@ -44,6 +44,10 @@ class MonochromeApi(client: OkHttpClient) {
     suspend fun search(query: String, limit: Int = 20): MSearch =
         get(url("catalog/search") { addQueryParameter("q", query).addQueryParameter("limit", "$limit") })
 
+    /** Tracks only; same shape as [search]. */
+    suspend fun searchTracks(query: String, limit: Int = 5): List<MTrack> =
+        get<MSearch>(url("catalog/search/tracks") { addQueryParameter("q", query).addQueryParameter("limit", "$limit") }).tracks
+
     suspend fun release(id: String): MRelease = get(url("catalog/releases", id))
     suspend fun artist(id: String): MArtist = get(url("catalog/artists", id))
 

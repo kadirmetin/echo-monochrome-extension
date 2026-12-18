@@ -5,12 +5,17 @@ import dev.brahmkshatriya.echo.common.models.Artist
 import dev.brahmkshatriya.echo.common.models.Date
 import dev.brahmkshatriya.echo.common.models.ImageHolder
 import dev.brahmkshatriya.echo.common.models.ImageHolder.Companion.toImageHolder
+import dev.brahmkshatriya.echo.common.models.Playlist
 import dev.brahmkshatriya.echo.common.models.Streamable
 import dev.brahmkshatriya.echo.common.models.Track
 
 object Mapper {
+    const val QUALITY = "q"
 
-    private fun image(url: String?, crop: Boolean = false): ImageHolder? =
+    /** /v2/play `q` values, best first. */
+    val QUALITIES = listOf("lossless" to "Lossless", "high" to "High", "low" to "Low")
+
+    fun image(url: String?, crop: Boolean = false): ImageHolder? =
         url?.takeIf { it.isNotBlank() }?.toImageHolder(crop = crop)
 
     /** "2016-11-25T00:00:00.000Z" → Date(2016, 11, 25). */
@@ -68,7 +73,24 @@ object Mapper {
         albumDiscNumber = t.discNumber,
         isExplicit = t.explicit,
         isPlayable = if (t.playable) Track.Playable.Yes else Track.Playable.No("Not available on Monochrome"),
-        // The link itself is fetched at play time: Monochrome links are short-lived.
-        streamables = listOf(Streamable.server(id = t.id, quality = 0)),
+        // One per API quality so Echo's stream quality settings pick; links are fetched at play time (short-lived).
+        streamables = QUALITIES.mapIndexed { i, (q, title) ->
+            Streamable.server(id = t.id, quality = QUALITIES.size - i, title = title, extras = mapOf(QUALITY to q))
+        },
+    )
+
+    const val DEEZER_PREFIX = "dz:"
+
+    /** A Deezer editorial playlist; its tracks are matched to Monochrome's catalog when loaded. */
+    fun playlist(p: DzPlaylist): Playlist = Playlist(
+        id = DEEZER_PREFIX + p.id,
+        title = p.title,
+        isEditable = false,
+        isPrivate = false,
+        cover = image(p.picture),
+        trackCount = p.trackCount,
+        duration = p.duration?.times(1000),
+        description = p.description?.takeIf { it.isNotBlank() },
+        subtitle = "Deezer",
     )
 }
