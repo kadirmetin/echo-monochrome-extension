@@ -38,7 +38,7 @@ Ensure you have Echo installed on your device before proceeding. Currently it's 
 ### Auto
 
 1. Open Echo and go to **Extensions**.
-2. Tap **Add**, paste `https://github.com/kadirmetin/echo-monochrome-extension` into the link field.
+2. Tap **Add**, paste `https://raw.githubusercontent.com/kadirmetin/echo-monochrome-extension/main/extensions.json` into the link field.
 3. Select **Monochrome** and tap **Add**.
 
 ### Manual

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "monochrome",
+    "name": "Monochrome",
+    "subtitle": "Stream lossless music from Monochrome on Echo.",
+    "iconUrl": "https://monochrome.st/assets/96.png",
+    "updateUrl": "https://api.github.com/repos/kadirmetin/echo-monochrome-extension/releases/latest"
+  }
+]
