@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.net.URI
 
 /**
  * Monochrome accounts (better-auth at api.monochrome.st), as used by monochrome.st.
@@ -38,8 +39,48 @@ class AccountApi(client: OkHttpClient) {
         }
     }
 
-    /** Page that starts Discord sign-in for [handoff]; the token is then picked up by [pollHandoff]. */
-    fun handoffUrl(handoff: String) = "$BASE/api/desktop/login?provider=discord&h=$handoff"
+    /**
+     * Monochrome's desktop sign-in with Discord, for handoff code [handoff]. Echo's login WebView loses
+     * Monochrome's cookies, so this keeps them and does the Monochrome steps itself; the WebView only
+     * shows Discord. Then [pollHandoff] gives the token.
+     */
+    inner class DiscordSignIn(val handoff: String) {
+        // Kept by hand: Echo's shrunk OkHttp can't take a CookieJar. All requests go to api.monochrome.st.
+        private val cookies = mutableMapOf<String, String>()
+        private val http = client.newBuilder().followRedirects(false).build()
+
+        /** Blocking. The Discord page that asks the user to sign in. */
+        fun discordUrl(): String {
+            get("$BASE/api/desktop/login?provider=discord&h=$handoff").close() // sets the cookie /start checks
+            return get("$BASE/api/desktop/start?provider=discord&h=$handoff").use { it.header("location") }
+                ?.takeIf { it.startsWith("https://discord.com/") } ?: error("Monochrome didn't start Discord sign-in")
+        }
+
+        /** Blocking. Hands Discord's answer, [callbackUrl], to Monochrome and follows it to the end. */
+        fun finish(callbackUrl: String) {
+            var url = callbackUrl
+            repeat(MAX_REDIRECTS) {
+                val next = get(url).use { it.header("location") } ?: return
+                url = URI(url).resolve(next).toString() // not HttpUrl.resolve: Echo may have shrunk it away
+                if (!url.startsWith(BASE)) return
+            }
+        }
+
+        private fun get(url: String): Response {
+            val request = Request.Builder().url(url)
+            synchronized(cookies) {
+                if (cookies.isNotEmpty()) request.header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+            }
+            return http.newCall(request.build()).execute().also { response ->
+                synchronized(cookies) {
+                    response.headers("set-cookie").forEach { line ->
+                        val (name, value) = line.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
+                        if (line.contains("Max-Age=0", ignoreCase = true)) cookies.remove(name) else cookies[name] = value
+                    }
+                }
+            }
+        }
+    }
 
     /** The token once the sign-in for [handoff] finished, null while it's pending. */
     suspend fun pollHandoff(handoff: String): String? =
@@ -76,6 +117,7 @@ class AccountApi(client: OkHttpClient) {
     companion object {
         const val BASE = "https://api.monochrome.st"
         private const val ORIGIN = "https://monochrome.st"
+        private const val MAX_REDIRECTS = 5
         private val JSON_TYPE = "application/json".toMediaType()
     }
 }

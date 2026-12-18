@@ -157,6 +157,12 @@ class ExtensionUnitTest {
     }
 
     @Test
+    fun discordSignInGoesStraightToDiscord() = live {
+        val url = AccountApi(okhttp3.OkHttpClient()).DiscordSignIn("b".repeat(40)).discordUrl()
+        assertTrue(url, url.startsWith("https://discord.com/oauth2/authorize"))
+    }
+
+    @Test
     fun signedOutAsksToSignIn() = live {
         val ext = MonochromeExtension().apply { setSettings(MockedSettings()) }
         val track = ext.loadSearchFeed("tarkan").loadAll().tracks().first()

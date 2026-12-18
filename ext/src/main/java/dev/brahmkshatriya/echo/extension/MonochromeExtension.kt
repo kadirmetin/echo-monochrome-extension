@@ -45,10 +45,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -248,16 +251,20 @@ class MonochromeExtension : ExtensionClient, HomeFeedClient, SearchFeedClient, A
 
     private val random = SecureRandom()
 
-    private inner class DiscordLogin(private val handoff: String) : WebViewRequest.Cookie<List<User>> {
-        override val initialUrl = NetworkRequest(account.handoffUrl(handoff))
-        // Discord sends the browser back here; the server then hands the session to the poll below.
+    private inner class DiscordLogin(handoff: String) : WebViewRequest.Cookie<List<User>> {
+        private val signIn = account.DiscordSignIn(handoff)
+
+        // Echo reads this on the main thread, so the requests run on IO.
+        override val initialUrl by lazy { NetworkRequest(runBlocking(Dispatchers.IO) { signIn.discordUrl() }) }
+        // Discord sends the browser back here with its answer.
         override val stopUrlRegex = Regex("""api\.monochrome\.st/api/auth/callback/""")
         override val maxTimeout = 10 * 60_000L
         override val dontCache = true
 
         override suspend fun onStop(url: NetworkRequest, cookie: String): List<User> {
+            withContext(Dispatchers.IO) { signIn.finish(url.url) }
             repeat(40) {
-                account.pollHandoff(handoff)?.let { return listOf(userFor(it)) }
+                account.pollHandoff(signIn.handoff)?.let { return listOf(userFor(it)) }
                 delay(750)
             }
             error("Discord sign-in didn't finish. Try again.")
