@@ -11,6 +11,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 /** Thin client for https://conductor.monochrome.st (spec: https://docs.monochrome.st/openapi.yaml). */
 class MonochromeApi(client: OkHttpClient) {
@@ -32,6 +33,7 @@ class MonochromeApi(client: OkHttpClient) {
     class InvalidCredential : Exception("Monochrome rejected the API key or playback check")
 
     private val client = client.newBuilder()
+        .readTimeout(30, TimeUnit.SECONDS) // uncached radio/discover responses can take 10s+
         .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
         .build()
 

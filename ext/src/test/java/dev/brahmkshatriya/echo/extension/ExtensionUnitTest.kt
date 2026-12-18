@@ -15,7 +15,7 @@ import org.junit.Test
 class ExtensionUnitTest {
     private val extension = MonochromeExtension().apply { setSettings(MockedSettings()) }
 
-    private fun <T> live(block: suspend () -> T): T = runBlocking { block() }
+    private fun live(block: suspend () -> Unit) = runBlocking { block() }
 
     private fun List<Shelf>.tracks() = filterIsInstance<Shelf.Lists.Tracks>().flatMap { it.list }
     private fun List<Shelf>.items() = filterIsInstance<Shelf.Lists.Items>().flatMap { it.list }
