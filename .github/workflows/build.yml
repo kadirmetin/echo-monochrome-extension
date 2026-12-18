@@ -7,6 +7,10 @@ on:
     paths-ignore:
       - "*.md"
 
+# Releases need write access; new repos give GITHUB_TOKEN read-only by default.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
